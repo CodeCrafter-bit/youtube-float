@@ -1,0 +1,39 @@
+name: Validate and build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check extension source
+        run: |
+          node --check extension/background.js
+          node --check extension/pip.js
+          node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json', 'utf8'))"
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Apple silicon app
+        run: ./macos/build.command
+      - name: Package app and extension
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent macos/YouTubeFloat.app dist/YouTubeFloat-macOS.zip
+          python3 -m zipfile -c dist/youtube-float-extension.zip extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: youtube-float-macos
+          path: dist/*.zip
